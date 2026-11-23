@@ -1,0 +1,72 @@
+package com.hyf.ledger.util
+
+import android.content.Context
+
+/**
+ * 健康状态与通知标题统计。
+ *
+ * 标题统计是为了解决一个现实问题：微信/支付宝的通知标题随版本和机型变化，
+ * 硬编码猜不准。把实际出现的 (包名, 标题) 记下来，就能按真实数据调规则。
+ */
+object Prefs {
+
+    private const val FILE = "health"
+    private const val KEY_CONNECTED_AT = "listener_connected_at"
+    private const val KEY_CONNECT_COUNT = "listener_connect_count"
+    private const val KEY_TITLE_PREFIX = "title|"
+
+    /** 标题统计最多保留这么多条，防止无限增长 */
+    private const val MAX_TITLE_KEYS = 120
+
+    private fun sp(context: Context) =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun markConnected(context: Context) {
+        val s = sp(context)
+        s.edit()
+            .putLong(KEY_CONNECTED_AT, System.currentTimeMillis())
+            .putInt(KEY_CONNECT_COUNT, s.getInt(KEY_CONNECT_COUNT, 0) + 1)
+            .apply()
+    }
+
+    fun markDisconnected(context: Context) {
+        // 只记录，不改 connected_at，方便判断"断过"
+    }
+
+    fun connectedAt(context: Context): Long = sp(context).getLong(KEY_CONNECTED_AT, 0L)
+
+    fun connectCount(context: Context): Int = sp(context).getInt(KEY_CONNECT_COUNT, 0)
+
+    /** 记录一条通知的 (包名, 标题)，用于在界面上反查真实标题 */
+    fun recordTitle(context: Context, packageName: String, title: String?) {
+        if (title.isNullOrBlank()) return
+        val s = sp(context)
+        val key = KEY_TITLE_PREFIX + packageName.takeLast(16) + "|" + title.take(24)
+
+        // 新 key 且已超上限就不再新增，只累加已有的
+        if (!s.contains(key) && s.all.keys.count { it.startsWith(KEY_TITLE_PREFIX) } >= MAX_TITLE_KEYS) {
+            return
+        }
+        s.edit().putInt(key, s.getInt(key, 0) + 1).apply()
+    }
+
+    /** 返回 (包名, 标题, 次数)，按次数降序 */
+    fun titleStats(context: Context, limit: Int = 15): List<Triple<String, String, Int>> =
+        sp(context).all
+            .filterKeys { it.startsWith(KEY_TITLE_PREFIX) }
+            .mapNotNull { (k, v) ->
+                val body = k.removePrefix(KEY_TITLE_PREFIX)
+                val idx = body.indexOf('|')
+                if (idx <= 0) null
+                else Triple(body.substring(0, idx), body.substring(idx + 1), v as? Int ?: 0)
+            }
+            .sortedByDescending { it.third }
+            .take(limit)
+
+    fun clearTitleStats(context: Context) {
+        val s = sp(context)
+        val editor = s.edit()
+        s.all.keys.filter { it.startsWith(KEY_TITLE_PREFIX) }.forEach { editor.remove(it) }
+        editor.apply()
+    }
+}

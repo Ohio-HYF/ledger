@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 用系统 Material 主题，避免引入 appcompat，Compose 自己管样式 -->
+    <style name="Theme.Ledger" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

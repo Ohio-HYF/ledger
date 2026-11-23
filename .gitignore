@@ -1,0 +1,28 @@
+# 构建产物
+build/
+.gradle/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 本机工具链（SDK / Gradle / 依赖缓存 / 签名），绝不提交
+.toolchain/
+
+# 签名密钥
+*.keystore
+*.jks
+
+# APK 一律不进仓库，正式包走 GitHub Release
+*.apk
+
+# 数据库与导出
+*.db
+*.db-wal
+*.db-shm
+
+# Kotlin 编译守护进程日志
+.kotlin/
