@@ -58,6 +58,37 @@ object PaymentFilter {
         return fromAlipay && PAY_HINT.containsMatchIn(body)
     }
 
+    /**
+     * 银行 App 推送的通用特征，不依赖包名：
+     *
+     * 尾号9338卡11月23日21:56支出(充值财付通-微信红包)9.99元
+     *
+     * 命中的是「卡尾号 + 动账动词 + 金额」三要素，
+     * 这样工行、招行乃至任何一家银行换包名都能收到。
+     */
+    fun isBankPush(body: String?): Boolean {
+        val b = body.orEmpty()
+        if (b.isBlank()) return false
+        if (!CARD_MARK.containsMatchIn(b)) return false
+        if (!ACTION_WORD.containsMatchIn(b)) return false
+        if (!AMOUNT_MARK.containsMatchIn(b)) return false
+        // 营销类一律排除
+        return !MARKETING_MARK.containsMatchIn(b)
+    }
+
+    private val CARD_MARK = Regex("""(?:尾号|卡号|账户)\s*\d{3,6}""")
+
+    private val ACTION_WORD = Regex(
+        """支出|消费|扣款|入账|存入|转入|转出|取现|收入|到账|还款|退款|缴费"""
+    )
+
+    private val AMOUNT_MARK = Regex("""[\d,]+\.\d{1,2}\s*元|[¥￥]\s*[\d,]+""")
+
+    // 注意：不能含"点击" —— 银行推送常带"请点击查看详情"，会被误杀
+    private val MARKETING_MARK = Regex(
+        """领券|领取|优惠券|立减|满减|抽奖|积分|秒杀|免单|限时|返现|代金券"""
+    )
+
     const val WECHAT = "com.tencent.mm"
     const val ALIPAY = "com.eg.android.AlipayGphone"
 }

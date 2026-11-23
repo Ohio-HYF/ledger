@@ -53,8 +53,6 @@ class PayNotificationListener : NotificationListenerService() {
         // 标题分布落盘，供界面反查（微信/支付宝标题会随版本变）
         Prefs.recordTitle(this, pkg, title)
 
-        if (pkg !in WATCHED) return
-
         // bigText 通常最完整，放前面；其余去重后拼接
         val body = listOfNotNull(bigText, text, lines, subText)
             .filter { it.isNotBlank() }
@@ -63,8 +61,13 @@ class PayNotificationListener : NotificationListenerService() {
 
         if (title.isNullOrBlank() && body.isBlank()) return
 
+        val watched = pkg in WATCHED
+        // 白名单外的包也收：只要正文是"卡尾号 + 动账动词 + 金额"的银行推送。
+        // 各家银行 App 包名经常变，靠特征识别比维护包名清单可靠。
+        if (!watched && !PaymentFilter.isBankPush(body)) return
+
         // 入口认人：微信/支付宝里绝大多数通知是聊天和营销，不是支付
-        if (!PaymentFilter.isCandidate(pkg, title, body)) {
+        if (watched && !PaymentFilter.isCandidate(pkg, title, body)) {
             Log.d(TAG, "FILTERED [$pkg] ${title.orEmpty()} | ${body.take(40).replace("\n", " ")}")
             return
         }
@@ -95,10 +98,18 @@ class PayNotificationListener : NotificationListenerService() {
             "com.tencent.mm",
             // 支付宝（支付助手）
             "com.eg.android.AlipayGphone",
-            // 银行 App，包名随版本可能变化，采集不到时看 LedgerSniff 补
-            "com.cmbchina.ccd.pluto.cmbActivity", // 招商
-            "com.icbc",                            // 工商
-            "com.chinamworld.main"                 // 中国银行
+
+            // 银行 App：这里只是"直通白名单"，包名不对也无妨 ——
+            // 白名单外的包若满足"卡尾号 + 动账动词 + 金额"同样会被收下。
+            "com.icbc",                            // 工商银行
+            "com.icbc.im",                         // 工银e生活
+            "com.cmbchina.ccd.pluto.cmbActivity",  // 招商银行
+            "com.cmbchina.pocketbank",             // 掌上生活
+            "com.chinamworld.main",                // 中国银行
+            "com.chinamworld.bocmbci",             // 中国银行
+            "com.ccb.longjiLife",                  // 建设银行
+            "com.android.bankabc",                 // 农业银行
+            "com.bankcomm.Bankcomm"                // 交通银行
         )
     }
 }

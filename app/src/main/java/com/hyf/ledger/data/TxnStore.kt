@@ -204,6 +204,9 @@ class TxnStore(context: Context) {
         val direction = when {
             parsed.isRefund -> "EXPENSE"          // 退款仍属支出方向，只是金额为负
             INCOME_WORDS.containsMatchIn(text) -> "INCOME"
+            // 银行/支付明确写了"支出/消费/扣款"就按支出算。
+            // 否则「支出(充值财付通-微信红包)」会因含"红包"被当成转账而漏记。
+            EXPENSE_WORDS.containsMatchIn(text) -> "EXPENSE"
             TRANSFER_WORDS.containsMatchIn(text) -> "TRANSFER"
             else -> "EXPENSE"
         }
@@ -867,6 +870,10 @@ class TxnStore(context: Context) {
 
         /// 入账类词汇：钱进了账户，方向是收入而不是支出
         private val INCOME_WORDS = Regex("""入账|存入|转入|到账|汇入|收入|工资|利息|分红""")
+
+        /// 明确的支出动词，优先级高于"转账/红包"这类弱信号
+        private val EXPENSE_WORDS = Regex("""支出|消费|扣款|取现|缴费|转出""")
+
 
 
         /** 渠道可信度：银行短信 > 银行推送 > 支付宝 > 微信 */
