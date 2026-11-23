@@ -23,7 +23,10 @@ object Parser {
     private val AMT_NOISE = Regex("""^\s*(?:话费券|红包|优惠|折|积分|返现|立减|券|元券|代金券)""")
 
     /** 金额前的支付语境，加分用 */
-    private val AMT_CONTEXT = Regex("""(?:付款|支付|消费|扣款|收款|实付|金额|转账|退款|缴费)[^\n\d]{0,8}$""")
+    private val AMT_CONTEXT = Regex(
+        """(?:付款|支付|消费|扣款|收款|实付|金额|转账|退款|缴费|""".trimIndent() +
+            """入账|存入|转入|到账|汇入|收入|工资|奖金|利息|退款)[^\n\d]{0,8}$"""
+    )
 
     private val LAST4_PATTERNS = listOf(
         Regex("""尾号\s*(\d{4})"""),

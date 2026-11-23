@@ -200,17 +200,21 @@ class TxnStore(context: Context) {
     ): String? {
         val id = UUID.randomUUID().toString()
         val text = "${event.title.orEmpty()} ${event.body.orEmpty()}"
-        val m = classifier.match(text, parsed.merchant)
-        val categoryId = m.categoryId
-        val platformId = m.platformId
 
         val direction = when {
             parsed.isRefund -> "EXPENSE"          // 退款仍属支出方向，只是金额为负
+            INCOME_WORDS.containsMatchIn(text) -> "INCOME"
             TRANSFER_WORDS.containsMatchIn(text) -> "TRANSFER"
             else -> "EXPENSE"
         }
+
+        val m = classifier.match(text, parsed.merchant, direction)
+        val categoryId = m.categoryId
+        val platformId = m.platformId
+
         val kind = when {
             parsed.isRefund -> "REFUND"
+            direction == "INCOME" -> "INCOME"
             direction == "TRANSFER" -> "TRANSFER_OUT"
             else -> "PURCHASE"
         }
@@ -861,6 +865,10 @@ class TxnStore(context: Context) {
 
         private val TRANSFER_WORDS = Regex("""转账|红包|还款|提现""")
 
+        /// 入账类词汇：钱进了账户，方向是收入而不是支出
+        private val INCOME_WORDS = Regex("""入账|存入|转入|到账|汇入|收入|工资|利息|分红""")
+
+
         /** 渠道可信度：银行短信 > 银行推送 > 支付宝 > 微信 */
         fun priority(channel: String): Int = when (channel) {
             "BANK_SMS" -> 40
@@ -921,11 +929,20 @@ private class Classifier(db: SQLiteDatabase) {
      * 之前直接拿整段通知匹配，结果"点击领1元话费券"这种广告尾巴
      * 把厨房用纸归成了话费。广告段落必须在匹配前就丢掉。
      */
-    fun match(rawText: String, merchant: String?): Match {
+    fun match(rawText: String, merchant: String?, direction: String = "EXPENSE"): Match {
         val candidates = listOfNotNull(
             merchant?.takeIf { it.isNotBlank() },
             sanitize(rawText).takeIf { it.isNotBlank() }
         )
+
+        // 收入单独走一套关键词，不能命中支出类目（比如工资短信里的"转账"）
+        if (direction == "INCOME") {
+            for (text in candidates) {
+                val hit = INCOME_KEYWORDS.firstOrNull { text.contains(it.first, ignoreCase = true) }
+                if (hit != null) return Match(hit.second, null, hit.first)
+            }
+            return Match(null, matchPlatform(rawText), null)
+        }
 
         for (text in candidates) {
             val hit = keywordRules.firstOrNull { text.contains(it.pattern, ignoreCase = true) }
@@ -937,6 +954,7 @@ private class Classifier(db: SQLiteDatabase) {
 
         return Match(null, matchPlatform(rawText), null)
     }
+
 
     private fun matchPlatform(text: String): String? =
         platformAliases.firstOrNull { text.contains(it.pattern, ignoreCase = true) }?.target
@@ -962,6 +980,22 @@ private class Classifier(db: SQLiteDatabase) {
          * 内置兜底规则：DB 种子没覆盖的日用品类。
          * 放在 DB 规则之后，只在前面的规则都没命中时才生效。
          */
+        /** 收入关键词：工资、奖金、报销等，只在 direction=INCOME 时使用 */
+        private val INCOME_KEYWORDS = listOf(
+            "工资" to "income.salary",
+            "薪资" to "income.salary",
+            "代发" to "income.salary",
+            "奖金" to "income.bonus",
+            "绩效" to "income.bonus",
+            "年终" to "income.bonus",
+            "报销" to "income.reimbursement",
+            "利息" to "income.investment",
+            "理财" to "income.investment",
+            "分红" to "income.investment",
+            "收益" to "income.investment",
+            "红包" to "income.redpacket"
+        )
+
         private val BUILTIN_KEYWORDS = listOf(
             "厨房用纸" to "daily.goods",
             "抽纸" to "daily.goods",
