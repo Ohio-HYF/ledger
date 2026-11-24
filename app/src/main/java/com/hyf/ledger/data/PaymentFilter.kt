@@ -77,7 +77,9 @@ object PaymentFilter {
         return !MARKETING_MARK.containsMatchIn(b)
     }
 
-    private val CARD_MARK = Regex("""(?:尾号|卡号|账户)\s*\d{3,6}""")
+    // 账户/卡尾号必须恰好 4 位且后面不再接数字：
+    // 否则「账户138****1234」这类手机号会被误判成银行卡
+    private val CARD_MARK = Regex("""(?:尾号|卡号|账户)\s*\d{4}(?!\d)""")
 
     private val ACTION_WORD = Regex(
         """支出|消费|扣款|入账|存入|转入|转出|取现|收入|到账|还款|退款|缴费"""

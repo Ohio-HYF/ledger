@@ -39,7 +39,8 @@ object Parser {
     private val REFUND_WORDS = Regex("""退款|退货|冲正|撤销|已退回|已退""")
 
     /** 银行动账文案的卡标识与动账动词，用于放宽金额语境 */
-    private val CARD_MARK = Regex("""(?:尾号|卡号|账户)\s*\d{3,6}""")
+    // 与 PaymentFilter 保持一致：恰好 4 位且后面不接数字
+    private val CARD_MARK = Regex("""(?:尾号|卡号|账户)\s*\d{4}(?!\d)""")
 
     private val ACTION_WORD = Regex(
         """支出|消费|扣款|入账|存入|转入|转出|取现|收入|到账|还款|退款|缴费"""
