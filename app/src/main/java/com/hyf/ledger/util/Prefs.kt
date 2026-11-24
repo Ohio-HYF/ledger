@@ -41,7 +41,8 @@ object Prefs {
     fun recordTitle(context: Context, packageName: String, title: String?) {
         if (title.isNullOrBlank()) return
         val s = sp(context)
-        val key = KEY_TITLE_PREFIX + packageName.takeLast(16) + "|" + title.take(24)
+        // 存完整包名：截断后无法判断真实来源（比如 cmb.pb 与 com.cmbchina...）
+        val key = KEY_TITLE_PREFIX + packageName + "|" + title.take(24)
 
         // 新 key 且已超上限就不再新增，只累加已有的
         if (!s.contains(key) && s.all.keys.count { it.startsWith(KEY_TITLE_PREFIX) } >= MAX_TITLE_KEYS) {

@@ -39,6 +39,7 @@ class PayNotificationListener : NotificationListenerService() {
         val n = sbn ?: return
         val pkg = n.packageName ?: return
         if (pkg == packageName) return
+        if (pkg in DENY) return
 
         val extras = n.notification?.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
@@ -101,6 +102,15 @@ class PayNotificationListener : NotificationListenerService() {
 
         private val BANK_ISH = Regex("""银行|账户|尾号|卡号|动账""")
 
+        // 明确跳过的来源：
+        // 短信 App 会为银行短信再发一条通知，与短信通道重复；
+        // 且非银行短信（运营商等）也会从这里冒出来。
+        private val DENY = setOf(
+            "com.android.mms.service",
+            "com.android.messaging",
+            "com.google.android.apps.messaging"
+        )
+
         private val WATCHED = setOf(
             // 微信支付（服务通知）
             "com.tencent.mm",
@@ -111,7 +121,8 @@ class PayNotificationListener : NotificationListenerService() {
             // 白名单外的包若满足"卡尾号 + 动账动词 + 金额"同样会被收下。
             "com.icbc",                            // 工商银行
             "com.icbc.im",                         // 工银e生活
-            "com.cmbchina.ccd.pluto.cmbActivity",  // 招商银行
+            "cmb.pb",                              // 招商银行（实测包名，非 com.cmbchina.*）
+            "com.cmbchina.ccd.pluto.cmbActivity",  // 招商银行（旧版，保留兜底）
             "com.cmbchina.pocketbank",             // 掌上生活
             "com.chinamworld.main",                // 中国银行
             "com.chinamworld.bocmbci",             // 中国银行

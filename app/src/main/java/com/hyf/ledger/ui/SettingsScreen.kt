@@ -208,7 +208,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                "${pkg.takeLast(12)} · $title",
+                                "$pkg · $title",
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 modifier = Modifier.weight(1f)
