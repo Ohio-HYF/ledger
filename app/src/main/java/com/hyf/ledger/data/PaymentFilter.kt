@@ -69,12 +69,20 @@ object PaymentFilter {
     fun isBankPush(body: String?): Boolean {
         val b = body.orEmpty()
         if (b.isBlank()) return false
-        if (!CARD_MARK.containsMatchIn(b)) return false
-        if (!ACTION_WORD.containsMatchIn(b)) return false
+
+        // 按标点切段，只丢掉「纯营销」的那几段，而不是整条否决。
+        // 否则「…消费23.00元。新户还可领取立减金」这种带促销尾巴的动账会被漏记。
+        val cleaned = SEGMENT_SPLIT.split(b)
+            .filter { it.isNotBlank() }
+            .filterNot { MARKETING_MARK.containsMatchIn(it) }
+            .joinToString(" ")
+            .trim()
+
+        if (cleaned.isBlank()) return false
+        if (!CARD_MARK.containsMatchIn(cleaned)) return false
         // 不要求必须带金额：通知常被系统截断成「…发生快捷支付扣款，…」，
         // 先收下证据，金额缺失时解析层自然跳过，也不会有假账。
-        // 营销类一律排除
-        return !MARKETING_MARK.containsMatchIn(b)
+        return ACTION_WORD.containsMatchIn(cleaned)
     }
 
     // 账户/卡尾号必须恰好 4 位且后面不再接数字：
@@ -88,6 +96,9 @@ object PaymentFilter {
     private val AMOUNT_MARK = Regex("""[\d,]+\.\d{1,2}\s*元|[¥￥]\s*[\d,]+""")
 
     // 注意：不能含"点击" —— 银行推送常带"请点击查看详情"，会被误杀
+    /// 段落切分：句号、感叹号、问号、分号、逗号、顿号、换行
+    private val SEGMENT_SPLIT = Regex("""[。！？；;，,、\n\r]""")
+
     private val MARKETING_MARK = Regex(
         """领券|领取|优惠券|立减|满减|抽奖|积分|秒杀|免单|限时|返现|代金券"""
     )
