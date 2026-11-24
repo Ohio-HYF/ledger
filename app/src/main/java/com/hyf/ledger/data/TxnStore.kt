@@ -863,8 +863,9 @@ class TxnStore(context: Context) {
         // 跨渠道归并窗口：5 分钟（实测银行短信时效性足够）
         private const val WINDOW_MS = 300_000L
 
-        /// 同渠道重复证据（消费提醒 + 余额提醒）几乎同时到达，90 秒足够
-        private const val SAME_CHANNEL_WINDOW_MS = 90_000L
+        /// 同渠道重复证据（同一笔的重复投递）几乎同时到达。
+        /// 收紧到 20 秒：像连续几个微信红包这样 60 秒内的两笔真实消费不能合并。
+        private const val SAME_CHANNEL_WINDOW_MS = 20_000L
 
         private val TRANSFER_WORDS = Regex("""转账|红包|还款|提现""")
 
