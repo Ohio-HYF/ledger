@@ -29,14 +29,20 @@ object PaymentFilter {
     /** 只可能来自支付服务的正文字符串 */
     private const val WECHAT_VOUCHER = "微信支付凭证"
 
+    /**
+     * 所有通知的统一内容校验。
+     *
+     * 微信/支付宝走标题识别；**其余包（含银行白名单）一律走内容特征**。
+     * 白名单不再决定"收不收"，只用于标记来源可信度 ——
+     * 否则同一家银行，包名在名单里就宽松、不在就严格，标准是反的。
+     */
     fun isCandidate(packageName: String, title: String?, body: String?): Boolean {
         val t = title.orEmpty()
         val b = body.orEmpty()
         return when (packageName) {
             WECHAT -> isWechatPayment(t, b)
             ALIPAY -> isAlipayPayment(t, b)
-            // 银行 App 推送本身都是动账类，放行，交给解析层判断金额
-            else -> true
+            else -> isBankPush(b)
         }
     }
 
@@ -66,18 +72,24 @@ object PaymentFilter {
      * 命中的是「卡尾号 + 动账动词 + 金额」三要素，
      * 这样工行、招行乃至任何一家银行换包名都能收到。
      */
-    fun isBankPush(body: String?): Boolean {
-        val b = body.orEmpty()
-        if (b.isBlank()) return false
-
-        // 按标点切段，只丢掉「纯营销」的那几段，而不是整条否决。
-        // 否则「…消费23.00元。新户还可领取立减金」这种带促销尾巴的动账会被漏记。
-        val cleaned = SEGMENT_SPLIT.split(b)
+    /**
+     * 按标点切段，丢掉纯营销段落，返回剩下的文本。
+     * 采集和解析都用它：否则营销段里的金额会在解析阶段被重新捡起来。
+     */
+    fun cleanMarketing(text: String): String =
+        SEGMENT_SPLIT.split(text)
             .filter { it.isNotBlank() }
             .filterNot { MARKETING_MARK.containsMatchIn(it) }
             .joinToString(" ")
             .trim()
 
+    fun isBankPush(body: String?): Boolean {
+        val b = body.orEmpty()
+        if (b.isBlank()) return false
+
+        // 只丢掉「纯营销」的那几段，而不是整条否决。
+        // 否则「…消费23.00元。新户还可领取立减金」这种带促销尾巴的动账会被漏记。
+        val cleaned = cleanMarketing(b)
         if (cleaned.isBlank()) return false
         if (!CARD_MARK.containsMatchIn(cleaned)) return false
         // 不要求必须带金额：通知常被系统截断成「…发生快捷支付扣款，…」，

@@ -61,20 +61,17 @@ class PayNotificationListener : NotificationListenerService() {
 
         if (title.isNullOrBlank() && body.isBlank()) return
 
-        val watched = pkg in WATCHED
-        // 白名单外的包也收：只要正文是"卡尾号 + 动账动词 + 金额"的银行推送。
-        // 各家银行 App 包名经常变，靠特征识别比维护包名清单可靠。
-        if (!watched && !PaymentFilter.isBankPush(body)) {
-            // 看起来像银行消息却没被收下，留一条痕迹便于排查
-            if (BANK_ISH.containsMatchIn(body)) {
-                Log.w(TAG, "BANKISH-DROP [$pkg] ${body.take(60).replace("\n", " ")}")
-            }
-            return
-        }
+        val trusted = pkg in WATCHED
 
-        // 入口认人：微信/支付宝里绝大多数通知是聊天和营销，不是支付
-        if (watched && !PaymentFilter.isCandidate(pkg, title, body)) {
-            Log.d(TAG, "FILTERED [$pkg] ${title.orEmpty()} | ${body.take(40).replace("\n", " ")}")
+        // 统一内容校验：微信/支付宝看标题，其余包看"卡号 + 动账动词"。
+        // 白名单不再豁免检查 —— 否则银行营销推送会被当成动账记成假账。
+        if (!PaymentFilter.isCandidate(pkg, title, body)) {
+            if (BANK_ISH.containsMatchIn(body)) {
+                // 看着像银行消息却被挡，留痕便于排查
+                Log.w(TAG, "BANKISH-DROP [$pkg] ${body.take(60).replace("\n", " ")}")
+            } else {
+                Log.d(TAG, "FILTERED [$pkg] ${title.orEmpty()} | ${body.take(40).replace("\n", " ")}")
+            }
             return
         }
 
@@ -92,7 +89,10 @@ class PayNotificationListener : NotificationListenerService() {
                 receivedAt = ts
             )
         )
-        Log.i(TAG, "NOTI [$pkg] ${title.orEmpty()} | ${body.replace("\n", " ⏎ ")}")
+        Log.i(
+            TAG,
+            "NOTI [$pkg${if (trusted) "" else " ?"}] ${title.orEmpty()} | ${body.replace("\n", " ⏎ ")}"
+        )
     }
 
     companion object {

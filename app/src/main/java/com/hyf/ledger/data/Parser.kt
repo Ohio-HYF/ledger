@@ -54,10 +54,15 @@ object Parser {
     )
 
     fun parse(body: String?, title: String?): Parsed? {
-        val text = buildString {
+        val raw = buildString {
             if (!title.isNullOrBlank()) append(title).append('\n')
             if (!body.isNullOrBlank()) append(body)
         }
+        if (raw.isBlank()) return null
+
+        // 先丢掉营销段落再解析。否则「消费满3笔，可领取50元立减金」里
+        // 营销段的 50 元会被当成金额，记出一笔假账。
+        val text = PaymentFilter.cleanMarketing(raw).ifBlank { raw }
         if (text.isBlank()) return null
 
         val amount = extractAmount(text) ?: return null
