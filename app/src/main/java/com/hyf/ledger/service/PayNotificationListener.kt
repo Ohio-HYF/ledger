@@ -39,7 +39,6 @@ class PayNotificationListener : NotificationListenerService() {
         val n = sbn ?: return
         val pkg = n.packageName ?: return
         if (pkg == packageName) return
-        if (pkg in DENY) return
 
         val extras = n.notification?.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
@@ -101,15 +100,6 @@ class PayNotificationListener : NotificationListenerService() {
         private const val TAG_SNIFF = "LedgerSniff"
 
         private val BANK_ISH = Regex("""银行|账户|尾号|卡号|动账""")
-
-        // 明确跳过的来源：
-        // 短信 App 会为银行短信再发一条通知，与短信通道重复；
-        // 且非银行短信（运营商等）也会从这里冒出来。
-        private val DENY = setOf(
-            "com.android.mms.service",
-            "com.android.messaging",
-            "com.google.android.apps.messaging"
-        )
 
         private val WATCHED = setOf(
             // 微信支付（服务通知）

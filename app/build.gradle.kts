@@ -14,8 +14,8 @@ android {
         applicationId = "com.hyf.ledger"
         minSdk = 31
         targetSdk = 35
-        versionCode = 24
-        versionName = "1.3.7"
+        versionCode = 25
+        versionName = "1.3.8"
     }
 
     // 签名：release 与 debug 用同一把钥匙，保证正式版能覆盖安装旧包、数据不丢。
