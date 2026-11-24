@@ -14,6 +14,8 @@ object Prefs {
     private const val KEY_CONNECTED_AT = "listener_connected_at"
     private const val KEY_CONNECT_COUNT = "listener_connect_count"
     private const val KEY_TITLE_PREFIX = "title|"
+    private const val KEY_CAND_PREFIX = "cand|"
+    private const val MAX_CAND_KEYS = 40
 
     /** 标题统计最多保留这么多条，防止无限增长 */
     private const val MAX_TITLE_KEYS = 120
@@ -68,6 +70,40 @@ object Prefs {
         val s = sp(context)
         val editor = s.edit()
         s.all.keys.filter { it.startsWith(KEY_TITLE_PREFIX) }.forEach { editor.remove(it) }
+        editor.apply()
+    }
+
+    // ============================================================
+    // 白名单候补：被包白名单挡下、但内容像银行动账的来源
+    // 维护白名单时按这张表加，不用靠猜
+    // ============================================================
+
+    fun recordCandidateBank(context: Context, packageName: String, title: String?) {
+        if (packageName.isBlank()) return
+        val s = sp(context)
+        val key = KEY_CAND_PREFIX + packageName + "|" + title.orEmpty().take(20)
+        if (!s.contains(key) && s.all.keys.count { it.startsWith(KEY_CAND_PREFIX) } >= MAX_CAND_KEYS) {
+            return
+        }
+        s.edit().putInt(key, s.getInt(key, 0) + 1).apply()
+    }
+
+    fun candidateBanks(context: Context, limit: Int = 12): List<Triple<String, String, Int>> =
+        sp(context).all
+            .filterKeys { it.startsWith(KEY_CAND_PREFIX) }
+            .mapNotNull { (k, v) ->
+                val body = k.removePrefix(KEY_CAND_PREFIX)
+                val idx = body.indexOf('|')
+                if (idx <= 0) null
+                else Triple(body.substring(0, idx), body.substring(idx + 1), v as? Int ?: 0)
+            }
+            .sortedByDescending { it.third }
+            .take(limit)
+
+    fun clearCandidates(context: Context) {
+        val s = sp(context)
+        val editor = s.edit()
+        s.all.keys.filter { it.startsWith(KEY_CAND_PREFIX) }.forEach { editor.remove(it) }
         editor.apply()
     }
 }

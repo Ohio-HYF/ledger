@@ -63,15 +63,23 @@ class PayNotificationListener : NotificationListenerService() {
 
         val trusted = pkg in WATCHED
 
-        // 统一内容校验：微信/支付宝看标题，其余包看"卡号 + 动账动词"。
-        // 白名单不再豁免检查 —— 否则银行营销推送会被当成动账记成假账。
-        if (!PaymentFilter.isCandidate(pkg, title, body)) {
+        // 第一道：包白名单。除了微信、支付宝和银行 App，其他应用的通知一律不看。
+        // 好处是海量无关通知在入口就被挡掉；代价是白名单要维护准。
+        // 被挡下但"像银行消息"的来源会记进候补清单，方便补白名单。
+        if (!trusted) {
             if (BANK_ISH.containsMatchIn(body)) {
-                // 看着像银行消息却被挡，留痕便于排查
-                Log.w(TAG, "BANKISH-DROP [$pkg] ${body.take(60).replace("\n", " ")}")
+                Prefs.recordCandidateBank(this, pkg, title)
+                Log.w(TAG, "BANKISH-DROP(not in whitelist) [$pkg] ${body.take(60).replace("\n", " ")}")
             } else {
-                Log.d(TAG, "FILTERED [$pkg] ${title.orEmpty()} | ${body.take(40).replace("\n", " ")}")
+                Log.d(TAG, "SKIP non-whitelisted [$pkg]")
             }
+            return
+        }
+
+        // 第二道：内容校验。微信/支付宝看标题；银行包看"卡号 + 动账动词"，
+        // 避免营销推送（如"消费满3笔，可领取50元立减金"）被记成假账。
+        if (!PaymentFilter.isCandidate(pkg, title, body)) {
+            Log.d(TAG, "FILTERED [$pkg] ${title.orEmpty()} | ${body.take(40).replace("\n", " ")}")
             return
         }
 
@@ -118,7 +126,17 @@ class PayNotificationListener : NotificationListenerService() {
             "com.chinamworld.bocmbci",             // 中国银行
             "com.ccb.longjiLife",                  // 建设银行
             "com.android.bankabc",                 // 农业银行
-            "com.bankcomm.Bankcomm"                // 交通银行
+            "com.bankcomm.Bankcomm",                // 交通银行
+            "com.unionpay",                        // 云闪付
+            "com.yitong.mbank.psbc",               // 邮储银行
+            "com.ecitic.bank.mobile",              // 中信银行
+            "com.cmbc.cc.mbank",                   // 民生银行
+            "com.cib.bank",                        // 兴业银行
+            "com.cebbank.mobile.cemb",             // 光大银行
+            "com.pingan.pabank",                   // 平安银行
+            "com.spdbccc.app",                     // 浦发银行
+            "com.cgbchina.xpt",                    // 广发银行
+            "com.hxb.mobile.client"                // 华夏银行
         )
     }
 }

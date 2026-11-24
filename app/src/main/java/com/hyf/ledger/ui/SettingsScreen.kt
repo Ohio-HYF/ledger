@@ -67,6 +67,7 @@ fun SettingsScreen(
     var totalEvents by remember { mutableStateOf(0) }
     var totalTxns by remember { mutableStateOf(0) }
     var titles by remember { mutableStateOf<List<Triple<String, String, Int>>>(emptyList()) }
+    var candidates by remember { mutableStateOf<List<Triple<String, String, Int>>>(emptyList()) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var version by remember { mutableStateOf(refreshKey) }
     var replaying by remember { mutableStateOf(false) }
@@ -85,6 +86,7 @@ fun SettingsScreen(
             totalEvents = LedgerApp.repo.totalCount()
             totalTxns = LedgerApp.txns.txnCount()
             titles = Prefs.titleStats(context, 12)
+            candidates = Prefs.candidateBanks(context, 10)
             dupCount = LedgerApp.txns.countDuplicates()
         }
     }
@@ -222,8 +224,41 @@ fun SettingsScreen(
         }
 
         item {
+            SectionCard("白名单候补（诊断）") {
+                Text(
+                    "这些应用的包名不在白名单里，但消息内容像银行动账，已被挡下。" +
+                        "把它们加进白名单后就能自动记账。",
+                    fontSize = 11.sp,
+                    color = MutedGray,
+                    lineHeight = 16.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                if (candidates.isEmpty()) {
+                    Text("暂无。说明没有被误挡的银行来源。", fontSize = 11.sp, color = MutedGray)
+                } else {
+                    candidates.forEach { (pkg, title, count) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "$pkg · $title",
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text("×$count", fontSize = 11.sp, color = MutedGray)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
             SectionCard("关于") {
-                Text("悄记 v1.3.0", fontSize = 13.sp)
+                Text("悄记 v1.4.1", fontSize = 13.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("数据全部存在本机，不联网、不上传", fontSize = 11.sp, color = MutedGray)
                 Spacer(Modifier.height(4.dp))
