@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,6 +69,7 @@ fun SettingsScreen(
     var totalTxns by remember { mutableStateOf(0) }
     var titles by remember { mutableStateOf<List<Triple<String, String, Int>>>(emptyList()) }
     var candidates by remember { mutableStateOf<List<Triple<String, String, Int>>>(emptyList()) }
+    var myWhitelist by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var version by remember { mutableStateOf(refreshKey) }
     var replaying by remember { mutableStateOf(false) }
@@ -87,6 +89,7 @@ fun SettingsScreen(
             totalTxns = LedgerApp.txns.txnCount()
             titles = Prefs.titleStats(context, 12)
             candidates = Prefs.candidateBanks(context, 10)
+            myWhitelist = Prefs.userWhitelist(context)
             dupCount = LedgerApp.txns.countDuplicates()
         }
     }
@@ -224,32 +227,78 @@ fun SettingsScreen(
         }
 
         item {
-            SectionCard("白名单候补（诊断）") {
+            SectionCard("白名单候补") {
                 Text(
                     "这些应用的包名不在白名单里，但消息内容像银行动账，已被挡下。" +
-                        "把它们加进白名单后就能自动记账。",
+                        "点「信任」即可加入白名单，立刻生效，无需重新安装。",
                     fontSize = 11.sp,
                     color = MutedGray,
                     lineHeight = 16.sp
                 )
-                Spacer(Modifier.height(8.dp))
-                if (candidates.isEmpty()) {
-                    Text("暂无。说明没有被误挡的银行来源。", fontSize = 11.sp, color = MutedGray)
+                Spacer(Modifier.height(10.dp))
+
+                val pending = candidates.filterNot { it.first in myWhitelist }
+                if (pending.isEmpty()) {
+                    Text("暂无待确认的来源。", fontSize = 11.sp, color = MutedGray)
                 } else {
-                    candidates.forEach { (pkg, title, count) ->
+                    pending.forEach { (pkg, title, count) ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    pkg,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Text(
+                                    "$title · ×$count",
+                                    fontSize = 10.sp,
+                                    color = MutedGray
+                                )
+                            }
+                            NeumorphButton(
+                                text = "信任",
+                                onClick = {
+                                    Prefs.addUserWhitelist(context, pkg)
+                                    version++
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (myWhitelist.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text("自定义白名单", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(6.dp))
+                    myWhitelist.sorted().forEach { pkg ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "$pkg · $title",
+                                pkg,
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 modifier = Modifier.weight(1f)
                             )
-                            Text("×$count", fontSize = 11.sp, color = MutedGray)
+                            Text(
+                                "移除",
+                                fontSize = 11.sp,
+                                color = Color(0xFFC62828),
+                                modifier = Modifier
+                                    .clickable {
+                                        Prefs.removeUserWhitelist(context, pkg)
+                                        version++
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
                         }
                     }
                 }
@@ -258,7 +307,7 @@ fun SettingsScreen(
 
         item {
             SectionCard("关于") {
-                Text("悄记 v1.4.1", fontSize = 13.sp)
+                Text("悄记 v1.4.2", fontSize = 13.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("数据全部存在本机，不联网、不上传", fontSize = 11.sp, color = MutedGray)
                 Spacer(Modifier.height(4.dp))

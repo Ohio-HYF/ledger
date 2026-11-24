@@ -61,7 +61,8 @@ class PayNotificationListener : NotificationListenerService() {
 
         if (title.isNullOrBlank() && body.isBlank()) return
 
-        val trusted = pkg in WATCHED
+        // 白名单 = 代码内置 + 用户在设置里点"信任"加的自定义来源
+        val trusted = pkg in WATCHED || pkg in Prefs.userWhitelist(this)
 
         // 第一道：包白名单。除了微信、支付宝和银行 App，其他应用的通知一律不看。
         // 好处是海量无关通知在入口就被挡掉；代价是白名单要维护准。

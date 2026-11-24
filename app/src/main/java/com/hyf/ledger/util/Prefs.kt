@@ -16,6 +16,7 @@ object Prefs {
     private const val KEY_TITLE_PREFIX = "title|"
     private const val KEY_CAND_PREFIX = "cand|"
     private const val MAX_CAND_KEYS = 40
+    private const val KEY_USER_WHITELIST = "user_whitelist"
 
     /** 标题统计最多保留这么多条，防止无限增长 */
     private const val MAX_TITLE_KEYS = 120
@@ -99,6 +100,23 @@ object Prefs {
             }
             .sortedByDescending { it.third }
             .take(limit)
+
+    // ============================================================
+    // 用户自定义白名单：候补清单里点"信任"即可加入，即时生效
+    // ============================================================
+
+    fun userWhitelist(context: Context): Set<String> =
+        sp(context).getStringSet(KEY_USER_WHITELIST, emptySet())?.toSet() ?: emptySet()
+
+    fun addUserWhitelist(context: Context, packageName: String) {
+        val next = userWhitelist(context) + packageName
+        sp(context).edit().putStringSet(KEY_USER_WHITELIST, next).apply()
+    }
+
+    fun removeUserWhitelist(context: Context, packageName: String) {
+        val next = userWhitelist(context) - packageName
+        sp(context).edit().putStringSet(KEY_USER_WHITELIST, next).apply()
+    }
 
     fun clearCandidates(context: Context) {
         val s = sp(context)
