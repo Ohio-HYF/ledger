@@ -10,6 +10,7 @@ import com.hyf.ledger.data.Ingest
 import com.hyf.ledger.data.PaymentFilter
 import com.hyf.ledger.util.Hashing
 import com.hyf.ledger.util.Prefs
+import com.hyf.ledger.util.Whitelist
 
 /**
  * 支付通知采集器。
@@ -62,7 +63,7 @@ class PayNotificationListener : NotificationListenerService() {
         if (title.isNullOrBlank() && body.isBlank()) return
 
         // 白名单 = 代码内置 + 用户在设置里点"信任"加的自定义来源
-        val trusted = pkg in WATCHED || pkg in Prefs.userWhitelist(this)
+        val trusted = pkg in Whitelist.BUILTIN_KEYS || pkg in Prefs.userWhitelist(this)
 
         // 第一道：包白名单。除了微信、支付宝和银行 App，其他应用的通知一律不看。
         // 好处是海量无关通知在入口就被挡掉；代价是白名单要维护准。
@@ -110,34 +111,5 @@ class PayNotificationListener : NotificationListenerService() {
 
         private val BANK_ISH = Regex("""银行|账户|尾号|卡号|动账""")
 
-        private val WATCHED = setOf(
-            // 微信支付（服务通知）
-            "com.tencent.mm",
-            // 支付宝（支付助手）
-            "com.eg.android.AlipayGphone",
-
-            // 银行 App：这里只是"直通白名单"，包名不对也无妨 ——
-            // 白名单外的包若满足"卡尾号 + 动账动词 + 金额"同样会被收下。
-            "com.icbc",                            // 工商银行
-            "com.icbc.im",                         // 工银e生活
-            "cmb.pb",                              // 招商银行（实测包名，非 com.cmbchina.*）
-            "com.cmbchina.ccd.pluto.cmbActivity",  // 招商银行（旧版，保留兜底）
-            "com.cmbchina.pocketbank",             // 掌上生活
-            "com.chinamworld.main",                // 中国银行
-            "com.chinamworld.bocmbci",             // 中国银行
-            "com.ccb.longjiLife",                  // 建设银行
-            "com.android.bankabc",                 // 农业银行
-            "com.bankcomm.Bankcomm",                // 交通银行
-            "com.unionpay",                        // 云闪付
-            "com.yitong.mbank.psbc",               // 邮储银行
-            "com.ecitic.bank.mobile",              // 中信银行
-            "com.cmbc.cc.mbank",                   // 民生银行
-            "com.cib.bank",                        // 兴业银行
-            "com.cebbank.mobile.cemb",             // 光大银行
-            "com.pingan.pabank",                   // 平安银行
-            "com.spdbccc.app",                     // 浦发银行
-            "com.cgbchina.xpt",                    // 广发银行
-            "com.hxb.mobile.client"                // 华夏银行
-        )
     }
 }

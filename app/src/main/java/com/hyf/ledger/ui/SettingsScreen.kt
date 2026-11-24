@@ -56,6 +56,7 @@ fun SettingsScreen(
     onExportCsv: () -> Unit,
     onShowRaw: () -> Unit,
     onManageCategories: () -> Unit,
+    onManageWhitelist: () -> Unit,
     onRequestSms: () -> Unit,
     onOpenListenerSettings: () -> Unit,
     onBack: () -> Unit = {}
@@ -151,6 +152,12 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 NeumorphButton(
+                    text = if (candidates.isEmpty()) "白名单管理" else "白名单管理（${candidates.size} 个候选）",
+                    onClick = onManageWhitelist,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+                NeumorphButton(
                     text = if (replaying) "解析中…" else "重新解析未入账证据",
                     onClick = {
                         if (!replaying) {
@@ -226,88 +233,10 @@ fun SettingsScreen(
             }
         }
 
-        item {
-            SectionCard("白名单候补") {
-                Text(
-                    "这些应用的包名不在白名单里，但消息内容像银行动账，已被挡下。" +
-                        "点「信任」即可加入白名单，立刻生效，无需重新安装。",
-                    fontSize = 11.sp,
-                    color = MutedGray,
-                    lineHeight = 16.sp
-                )
-                Spacer(Modifier.height(10.dp))
-
-                val pending = candidates.filterNot { it.first in myWhitelist }
-                if (pending.isEmpty()) {
-                    Text("暂无待确认的来源。", fontSize = 11.sp, color = MutedGray)
-                } else {
-                    pending.forEach { (pkg, title, count) ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    pkg,
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                                Text(
-                                    "$title · ×$count",
-                                    fontSize = 10.sp,
-                                    color = MutedGray
-                                )
-                            }
-                            NeumorphButton(
-                                text = "信任",
-                                onClick = {
-                                    Prefs.addUserWhitelist(context, pkg)
-                                    version++
-                                }
-                            )
-                        }
-                    }
-                }
-
-                if (myWhitelist.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Text("自定义白名单", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(6.dp))
-                    myWhitelist.sorted().forEach { pkg ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                pkg,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                "移除",
-                                fontSize = 11.sp,
-                                color = Color(0xFFC62828),
-                                modifier = Modifier
-                                    .clickable {
-                                        Prefs.removeUserWhitelist(context, pkg)
-                                        version++
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
 
         item {
             SectionCard("关于") {
-                Text("悄记 v1.4.2", fontSize = 13.sp)
+                Text("悄记 v1.4.3", fontSize = 13.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("数据全部存在本机，不联网、不上传", fontSize = 11.sp, color = MutedGray)
                 Spacer(Modifier.height(4.dp))

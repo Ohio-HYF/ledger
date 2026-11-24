@@ -63,17 +63,19 @@ fun AppRoot() {
     var editing by remember { mutableStateOf<TxnRow?>(null) }
     var rawMode by remember { mutableStateOf(false) }
     var categoryMode by remember { mutableStateOf(false) }
+    var whitelistMode by remember { mutableStateOf(false) }
     var showManual by remember { mutableStateOf(false) }
     var settingsMode by remember { mutableStateOf(false) }
     var calendarMode by remember { mutableStateOf(false) }
     var calendarInitialMonth by remember { mutableStateOf(YearMonth.now()) }
 
     BackHandler(
-        enabled = rawMode || categoryMode || settingsMode || calendarMode || showManual || editing != null || tab != 0
+        enabled = rawMode || categoryMode || whitelistMode || settingsMode || calendarMode || showManual || editing != null || tab != 0
     ) {
         when {
             rawMode -> rawMode = false
             categoryMode -> categoryMode = false
+            whitelistMode -> whitelistMode = false
             showManual -> showManual = false
             editing != null -> editing = null
             calendarMode -> calendarMode = false
@@ -133,6 +135,7 @@ fun AppRoot() {
             },
             onShowRaw = { rawMode = true },
             onManageCategories = { categoryMode = true },
+            onManageWhitelist = { whitelistMode = true },
             onRequestSms = {
                 smsLauncher.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS))
             },
@@ -145,6 +148,11 @@ fun AppRoot() {
         AppBackground {
             RawScreen(refreshKey) { rawMode = false }
         }
+        return
+    }
+
+    if (whitelistMode) {
+        WhitelistScreen { whitelistMode = false }
         return
     }
 
