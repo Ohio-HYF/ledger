@@ -71,7 +71,8 @@ object PaymentFilter {
         if (b.isBlank()) return false
         if (!CARD_MARK.containsMatchIn(b)) return false
         if (!ACTION_WORD.containsMatchIn(b)) return false
-        if (!AMOUNT_MARK.containsMatchIn(b)) return false
+        // 不要求必须带金额：通知常被系统截断成「…发生快捷支付扣款，…」，
+        // 先收下证据，金额缺失时解析层自然跳过，也不会有假账。
         // 营销类一律排除
         return !MARKETING_MARK.containsMatchIn(b)
     }

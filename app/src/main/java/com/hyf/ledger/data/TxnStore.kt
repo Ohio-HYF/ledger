@@ -201,13 +201,18 @@ class TxnStore(context: Context) {
         val id = UUID.randomUUID().toString()
         val text = "${event.title.orEmpty()} ${event.body.orEmpty()}"
 
+        // 括号里描述的是"对方是谁"，不是资金方向。
+        // 例如「在【支付宝-支付宝小荷包-转入】发生快捷支付扣款」，
+        // 不剥掉括号就会被"转入"误判成收入。
+        val directionText = BRACKETED.replace(text, " ")
+
         val direction = when {
             parsed.isRefund -> "EXPENSE"          // 退款仍属支出方向，只是金额为负
-            INCOME_WORDS.containsMatchIn(text) -> "INCOME"
+            INCOME_WORDS.containsMatchIn(directionText) -> "INCOME"
             // 银行/支付明确写了"支出/消费/扣款"就按支出算。
             // 否则「支出(充值财付通-微信红包)」会因含"红包"被当成转账而漏记。
-            EXPENSE_WORDS.containsMatchIn(text) -> "EXPENSE"
-            TRANSFER_WORDS.containsMatchIn(text) -> "TRANSFER"
+            EXPENSE_WORDS.containsMatchIn(directionText) -> "EXPENSE"
+            TRANSFER_WORDS.containsMatchIn(directionText) -> "TRANSFER"
             else -> "EXPENSE"
         }
 
@@ -868,6 +873,9 @@ class TxnStore(context: Context) {
         private const val SAME_CHANNEL_WINDOW_MS = 20_000L
 
         private val TRANSFER_WORDS = Regex("""转账|红包|还款|提现""")
+
+        /// 方括号/圆括号里的内容只描述对方，不参与方向判定
+        private val BRACKETED = Regex("""[【\[（(][^】\]）)]{0,60}[】\]）)]""")
 
         /// 入账类词汇：钱进了账户，方向是收入而不是支出
         private val INCOME_WORDS = Regex("""入账|存入|转入|到账|汇入|收入|工资|利息|分红""")

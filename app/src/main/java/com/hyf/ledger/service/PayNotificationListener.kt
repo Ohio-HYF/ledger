@@ -64,7 +64,13 @@ class PayNotificationListener : NotificationListenerService() {
         val watched = pkg in WATCHED
         // 白名单外的包也收：只要正文是"卡尾号 + 动账动词 + 金额"的银行推送。
         // 各家银行 App 包名经常变，靠特征识别比维护包名清单可靠。
-        if (!watched && !PaymentFilter.isBankPush(body)) return
+        if (!watched && !PaymentFilter.isBankPush(body)) {
+            // 看起来像银行消息却没被收下，留一条痕迹便于排查
+            if (BANK_ISH.containsMatchIn(body)) {
+                Log.w(TAG, "BANKISH-DROP [$pkg] ${body.take(60).replace("\n", " ")}")
+            }
+            return
+        }
 
         // 入口认人：微信/支付宝里绝大多数通知是聊天和营销，不是支付
         if (watched && !PaymentFilter.isCandidate(pkg, title, body)) {
@@ -92,6 +98,8 @@ class PayNotificationListener : NotificationListenerService() {
     companion object {
         private const val TAG = "Ledger"
         private const val TAG_SNIFF = "LedgerSniff"
+
+        private val BANK_ISH = Regex("""银行|账户|尾号|卡号|动账""")
 
         private val WATCHED = setOf(
             // 微信支付（服务通知）
