@@ -912,6 +912,9 @@ private class Classifier(db: SQLiteDatabase) {
     private val keywordRules: List<Rule>
     private val platformAliases: List<Rule>
 
+    /// income.other 是否存在（用户可能删掉了它）
+    private val hasIncomeOther: Boolean
+
     init {
         // DB 规则优先（有 priority 顺序），内置兜底规则追加在末尾，
         // 保证"超市"这种泛词不会抢在"星巴克"前面
@@ -924,6 +927,10 @@ private class Classifier(db: SQLiteDatabase) {
             db,
             "SELECT pattern, platform_id FROM platform_alias ORDER BY priority ASC"
         )
+
+        hasIncomeOther = db.rawQuery(
+            "SELECT 1 FROM category WHERE id = 'income.other'", null
+        ).use { it.moveToFirst() }
 
         Log.i(
             LedgerApp.TAG,
@@ -957,7 +964,9 @@ private class Classifier(db: SQLiteDatabase) {
                 val hit = INCOME_KEYWORDS.firstOrNull { text.contains(it.first, ignoreCase = true) }
                 if (hit != null) return Match(hit.second, null, hit.first)
             }
-            return Match(null, matchPlatform(rawText), null)
+            // 收入没命中具体词就归到"其他收入"，比留"未分类"更有用
+            val fallback = if (hasIncomeOther) "income.other" else null
+            return Match(fallback, matchPlatform(rawText), if (fallback != null) "其他收入" else null)
         }
 
         for (text in candidates) {

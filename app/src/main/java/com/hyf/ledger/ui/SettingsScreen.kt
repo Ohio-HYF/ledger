@@ -236,7 +236,7 @@ fun SettingsScreen(
 
         item {
             SectionCard("关于") {
-                Text("悄记 v1.4.3", fontSize = 13.sp)
+                Text("悄记 v1.4.4", fontSize = 13.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("数据全部存在本机，不联网、不上传", fontSize = 11.sp, color = MutedGray)
                 Spacer(Modifier.height(4.dp))
